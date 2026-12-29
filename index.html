@@ -145,7 +145,7 @@ document.getElementById('cloudForm').onsubmit=e=>{e.preventDefault();localStorag
 const cfg=JSON.parse(localStorage.getItem(CFG)||'{}');sbUrl.value=cfg.url||'';sbKey.value=cfg.key||'';
 render();
 
-const sb=supabase.createClient('https://bjjetaauuapxzxhjyplj.supabase.co','sb_publishable_nDj5FYV8FxXhcsrUyEalGQ_0MZt6LKL');
+const sb=supabase.createClient('https://bjjetaauuapxzxhjyplj.supabase.co','sb_publishable_nDj5FYV8FxXhcsrUyEalGQ_0MZt6LKL',{auth:{lock:(n,t,fn)=>fn()}});
 const $=id=>document.getElementById(id), BASE='fo2027_base_v1', KINDS={movements:'movement',credits:'credit',savings:'saving'};
 const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
 let hid=null,busy=false,again=false;
@@ -172,13 +172,13 @@ async function sync(){
 }
 async function start(){
  const {data:{session}}=await sb.auth.getSession(); $('login').hidden=!!session; if(!session)return;
- try{const r=ok(await sb.from('household_members').select('household_id').eq('user_id',session.user.id).limit(1));
+ try{const r=ok(await sb.from('household_members').select('household_id').eq('user_id',session.user.id).order('household_id').limit(1));
   if(!r.length)return status('Esta conta não pertence à família.'); hid=r[0].household_id; sync()}
  catch(e){status('Sem ligação. Os dados ficam neste telemóvel.')}
 }
 save=function(){localStorage.setItem(KEY,JSON.stringify(db));render();sync()};
 $('loginForm').onsubmit=async e=>{e.preventDefault();$('lMsg').textContent='A entrar…';const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});$('lMsg').textContent=error?'Não foi possível entrar: '+error.message:'';if(!error)start()};
-const wipe=async()=>{hid=null;localStorage.removeItem(KEY);localStorage.removeItem(BASE);await sb.auth.signOut({scope:'local'});location.reload()};
+const wipe=async()=>{hid=null;localStorage.removeItem(KEY);localStorage.removeItem(BASE);Object.keys(localStorage).filter(k=>k.startsWith('sb-bjjetaauuapxzxhjyplj')).forEach(k=>localStorage.removeItem(k));location.reload()};
 $('logout').onclick=()=>{if(confirm('Terminar sessão e limpar os dados deste telemóvel? Confirma primeiro que está tudo sincronizado.'))wipe()};
 $('resetBtn').onclick=$('logout').onclick;
 $('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());for(const k in KINDS){const m=new Map(db[k].map(i=>[i.id,i]));x[k].forEach(i=>m.set(i.id,i));db[k]=[...m.values()]}save();alert('Cópia importada.')}catch{alert('Ficheiro de cópia inválido.')}};
@@ -186,5 +186,6 @@ $('syncNow').onclick=()=>hid?sync():start();
 addEventListener('online',()=>$('syncNow').click());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)$('syncNow').click()});
 start();
+addEventListener('pageshow',()=>setTimeout(()=>$('syncNow').click(),1500));
 </script>
 </body></html>
