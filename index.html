@@ -40,7 +40,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <nav id="nav">
 <button class="active" data-tab="inicio">Resumo</button><button data-tab="movimentos">Movimentos</button><button data-tab="creditos">Créditos</button><button data-tab="poupanca">Poupança</button><button data-tab="definicoes">Definições</button>
 </nav>
-<div class="status" id="syncStatus">Modo local neste dispositivo. Configura o Supabase para sincronizar entre telemóveis.</div>
+<div class="status" id="syncStatus">v4 · A ligar…</div>
 
 <section id="inicio" class="panel active">
 <div class="card balance"><small>Saldo do mês</small><div class="value" id="sumBalance">€0,00</div><div class="bar"></div></div>
@@ -141,8 +141,6 @@ function table(items,kind){if(!items.length)return '<p class="muted">Ainda sem r
 document.getElementById('exportBtn').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.href=u;a.download='financas-organizadas-2027-backup.json';a.click();URL.revokeObjectURL(u)};
 document.getElementById('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.movements)||!Array.isArray(x.credits)||!Array.isArray(x.savings))throw Error();db=x;save();alert('Cópia importada.')}catch{alert('Ficheiro de cópia inválido.')}};
 document.getElementById('resetBtn').onclick=()=>{if(confirm('Isto apaga os dados guardados neste dispositivo. Continuar?')){db={movements:[],credits:[],savings:[]};save()}};
-document.getElementById('cloudForm').onsubmit=e=>{e.preventDefault();localStorage.setItem(CFG,JSON.stringify({url:sbUrl.value.trim(),key:sbKey.value.trim()}));alert('Configuração guardada neste navegador. Consulta o LEIA-ME para concluir a sincronização.');};
-const cfg=JSON.parse(localStorage.getItem(CFG)||'{}');sbUrl.value=cfg.url||'';sbKey.value=cfg.key||'';
 render();
 
 const sb=supabase.createClient('https://bjjetaauuapxzxhjyplj.supabase.co','sb_publishable_nDj5FYV8FxXhcsrUyEalGQ_0MZt6LKL',{auth:{lock:(n,t,fn)=>fn()}});
@@ -161,14 +159,14 @@ async function sync(){
   for(let i=0;i<del.length;i+=100)ok(await sb.from('finance_records').delete().in('id',del.slice(i,i+100)));
   let rows=[],page;
   do{page=ok(await sb.from('finance_records').select('id,record_type,payload').eq('household_id',hid).order('created_at').order('id').range(rows.length,rows.length+999));rows=rows.concat(page)}while(page.length===1000);
-  if(!(await sb.auth.getSession()).data.session){$('login').hidden=false;throw Error('v3: sessão perdida, entra novamente')}
-  if(!rows.length&&Object.values(db).some(a=>a.length))throw Error('v3: o servidor devolveu 0 registos; mantive os deste telemóvel');
+  if(!(await sb.auth.getSession()).data.session){$('login').hidden=false;throw Error('v4: sessão perdida, entra novamente')}
+  if(!rows.length&&Object.values(db).some(a=>a.length))throw Error('v4: o servidor devolveu 0 registos; mantive os deste telemóvel');
   if(stable(db)!==start){const b={};ups.forEach(u=>b[u.id]=stable(u.payload));Object.assign(base,b);del.forEach(i=>delete base[i]);localStorage.setItem(BASE,JSON.stringify(base));again=true;continue}
   const next={movements:[],credits:[],savings:[]},nb={};
   for(const r of rows){const k=Object.keys(KINDS).find(k=>KINDS[k]===r.record_type);next[k].push(r.payload);nb[r.id]=stable(r.payload)}
   for(const k of ['movements','savings'])next[k].sort((a,b)=>b.date.localeCompare(a.date));
   db=next;localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(BASE,JSON.stringify(nb));render();
-  status('v3 · Sincronizado às '+new Date().toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+' · '+rows.length+' registos no servidor');
+  status('v4 · Sincronizado às '+new Date().toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})+' · '+rows.length+' registos no servidor');
  }while(again)}catch(e){status('Sem sincronização (guardado neste telemóvel): '+e.message)}
  busy=false;
 }
