@@ -1,0 +1,38 @@
+# Finanças Organizadas 2027
+
+## O que está incluído
+- `index.html`: aplicação web responsiva em português de Portugal.
+- `manifest.webmanifest`: permite instalá-la como aplicação web (PWA) em navegadores compatíveis.
+- `supabase-schema.sql`: estrutura inicial de base de dados e políticas de acesso para preparar a sincronização.
+
+## Abrir já
+1. Extrai o ZIP.
+2. Abre `index.html` num navegador.
+3. Os dados ficam guardados localmente nesse navegador/dispositivo.
+4. Usa **Exportar cópia de segurança** regularmente.
+
+## Importante sobre sincronização
+A aplicação incluída nesta primeira entrega **ainda não sincroniza dados** entre telemóveis. O formulário de Supabase guarda apenas as credenciais neste navegador; não liga nem envia os movimentos para a nuvem. Para a sincronização real é necessário concluir a integração de autenticação e operações de leitura/escrita, criar utilizadores para Carina e Nuno e alojar a aplicação num endereço HTTPS.
+
+O ficheiro `supabase-schema.sql` é uma base inicial para essa configuração, não uma instalação automática. Não publiques chaves secretas no código. No cliente só deve ser usada a chave pública (anon/publishable) com políticas RLS devidamente testadas.
+
+## Instalar no telemóvel
+Depois de alojar a pasta num serviço HTTPS:
+- Android/Chrome: menu ⋮ > **Instalar aplicação** ou **Adicionar ao ecrã principal**.
+- iPhone/Safari: Partilhar > **Adicionar ao ecrã principal**.
+
+## Funcionalidades atuais
+- Resumo mensal de entradas, despesas e saldo.
+- Registo de entradas e despesas familiares.
+- Entradas separadas para salários de Carina e Nuno, apoios e `Prendas`.
+- Créditos: hipoteca, crédito automóvel, cartão de crédito e Klarna.
+- Registo de amortizações de capital e barra indicativa de progresso desde o primeiro registo.
+- Poupança geral sem meta, com depósitos e levantamentos.
+- Histórico, exportação e importação de cópia JSON.
+
+## Limitações a ter em conta
+- A frequência dos movimentos é informativa; não gera automaticamente pagamentos futuros.
+- A prestação mensal de um crédito não é automaticamente registada como despesa. O botão de amortização regista apenas capital amortizado, não juros.
+- A barra de progresso do crédito só conta amortizações registadas nesta aplicação.
+- O saldo da poupança é apresentado separadamente e não é somado ao saldo mensal de movimentos.
+- Os dados locais podem desaparecer se os dados do navegador forem limpos. Mantém cópias de segurança.

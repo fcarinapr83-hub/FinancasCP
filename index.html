@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c2350">
+<title>Finanças Organizadas 2027</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#0c2350;--card:#163a73;--line:#2a5291;--ink:#fff;--muted:#a9c1e8;--cyan:#12c4de;--pink:#e52fd6;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;padding-bottom:90px}
+header{padding:22px 18px 4px;max-width:720px;margin:auto}header h1{font-size:19px;margin:0}header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+main{max-width:720px;margin:auto;padding:14px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:#091b3f;border-top:1px solid var(--line)}
+nav button{flex:1;max-width:130px;border:0;background:none;color:var(--muted);padding:12px 2px;font:600 11.5px system-ui;border-radius:10px}
+nav button.active{background:var(--cyan);color:#062044}
+.panel{display:none}.panel.active{display:block}
+.card,.section{background:var(--card);border-radius:14px;padding:16px}.section{margin-bottom:14px}.card small,.muted,th{color:var(--muted)}
+.value{font-size:24px;font-weight:700;margin-top:4px}
+.balance{margin-bottom:14px}.balance .value{font-size:36px}.bar{height:5px;width:65%;background:var(--cyan);border-radius:5px;margin-top:12px}
+.flow{display:flex;align-items:center;gap:18px;margin-bottom:14px}
+.donut{width:130px;height:130px;flex:none;border-radius:50%;background:var(--line);-webkit-mask:radial-gradient(circle,#0000 54%,#000 55%);mask:radial-gradient(circle,#0000 54%,#000 55%)}
+.flow .value{margin:0 0 10px}#sumIncome{color:var(--cyan)}#sumExpense{color:#ff72ee}
+.cards{margin-bottom:14px}h2{font-size:18px;margin:0 0 14px}h3{font-size:15px;margin:0 0 10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 14px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:#0f2b5c;color:#fff;font:inherit}
+.btn{border:0;border-radius:8px;padding:11px 14px;background:var(--line);color:#fff;font-weight:650;cursor:pointer}.btn.primary{background:var(--cyan);color:#062044}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px 5px;border-bottom:1px solid var(--line)}.tablewrap{overflow:auto}
+.progress{height:7px;background:var(--line);border-radius:7px;overflow:hidden;margin:8px 0}.progress span{display:block;height:100%;background:var(--cyan)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.danger{color:#ff9bf3}.notice{padding:12px;border-radius:8px;border:1px solid var(--cyan);margin:10px 0}.status{font-size:12px;color:var(--muted);margin-bottom:10px}
+</style>
+</head>
+<body>
+<header><h1>Finanças Organizadas 2027</h1><p>As finanças da família, organizadas num só lugar.</p></header>
+<main>
+<nav id="nav">
+<button class="active" data-tab="inicio">Resumo</button><button data-tab="movimentos">Movimentos</button><button data-tab="creditos">Créditos</button><button data-tab="poupanca">Poupança</button><button data-tab="definicoes">Definições</button>
+</nav>
+<div class="status" id="syncStatus">Modo local neste dispositivo. Configura o Supabase para sincronizar entre telemóveis.</div>
+
+<section id="inicio" class="panel active">
+<div class="card balance"><small>Saldo do mês</small><div class="value" id="sumBalance">€0,00</div><div class="bar"></div></div>
+<div class="card flow"><div class="donut" id="donut"></div><div><small>Entradas</small><div class="value" id="sumIncome">€0,00</div><small>Despesas</small><div class="value" id="sumExpense">€0,00</div></div></div>
+<div class="card balance"><small>Poupança geral</small><div class="value" id="sumSavings">€0,00</div></div>
+<div class="grid2">
+<div class="section"><h3>Entradas por pessoa</h3><p>Carina: <b id="carinaTotal">€0,00</b></p><p>Nuno: <b id="nunoTotal">€0,00</b></p><p class="muted">Os apoios e as prendas são apresentados separadamente dos salários.</p></div>
+<div class="section"><h3>Créditos em acompanhamento</h3><div id="creditSummary" class="muted">Ainda não foram adicionados créditos.</div></div>
+</div>
+<div class="section" style="margin-top:14px"><h3>Movimentos recentes</h3><div id="recent" class="tablewrap muted">Ainda sem movimentos.</div></div>
+</section>
+
+<section id="movimentos" class="panel">
+<div class="section">
+<h2>Adicionar movimento</h2>
+<form id="movementForm">
+<div><label>Tipo</label><select id="mType"><option value="entrada">Entrada</option><option value="despesa">Despesa</option></select></div>
+<div><label>Descrição</label><input id="mDescription" required placeholder="Ex.: supermercado"></div>
+<div><label>Categoria</label><select id="mCategory"></select></div>
+<div><label>Valor (€)</label><input id="mAmount" type="number" min="0.01" step="0.01" required></div>
+<div><label>Data</label><input id="mDate" type="date" required></div>
+<div><label>Frequência (informativa)</label><select id="mFrequency"><option>Única</option><option>Semanal</option><option>Mensal</option><option>De 4 em 4 semanas</option><option>Trimestral</option><option>Anual</option><option>Variável</option></select></div>
+<div id="personWrap"><label>Quem recebeu?</label><select id="mPerson"><option>Carina</option><option>Nuno</option><option>Família</option></select></div>
+<button class="btn primary" type="submit">Guardar movimento</button>
+</form>
+<p class="muted">A frequência é apenas uma nota; não cria movimentos automaticamente. As despesas são sempre da família.</p>
+</div>
+<div class="section" style="margin-top:14px"><h2>Histórico</h2><div id="movementList" class="tablewrap"></div></div>
+</section>
+
+<section id="creditos" class="panel">
+<div class="section"><h2>Adicionar crédito</h2>
+<form id="creditForm">
+<div><label>Tipo</label><select id="cType"><option>Hipoteca da casa</option><option>Crédito automóvel</option><option>Cartão de crédito</option><option>Klarna</option></select></div>
+<div><label>Nome / entidade</label><input id="cName" placeholder="Ex.: banco ou entidade"></div>
+<div><label>Saldo em dívida (€)</label><input id="cBalance" type="number" min="0" step=".01" required></div>
+<div><label>Prestação (€)</label><input id="cPayment" type="number" min="0" step=".01"></div>
+<div><label>Juro anual (%)</label><input id="cInterest" type="number" min="0" step=".01"></div>
+<div><label>Dia de pagamento</label><input id="cDay" type="number" min="1" max="31"></div>
+<button class="btn primary">Guardar crédito</button>
+</form></div>
+<div class="section" style="margin-top:14px"><h2>Os teus créditos</h2><div id="creditList"></div></div>
+</section>
+
+<section id="poupanca" class="panel">
+<div class="section"><h2>Poupança geral</h2><div class="cards"><div class="card"><small>Saldo atual</small><div class="value" id="savingBalance">€0,00</div></div></div>
+<form id="savingForm">
+<div><label>Movimento</label><select id="sType"><option value="deposito">Depósito</option><option value="levantamento">Levantamento</option></select></div>
+<div><label>Descrição</label><input id="sDescription" placeholder="Ex.: transferência mensal"></div>
+<div><label>Valor (€)</label><input id="sAmount" type="number" min=".01" step=".01" required></div>
+<div><label>Data</label><input id="sDate" type="date" required></div>
+<button class="btn primary">Registar</button>
+</form><p class="muted">Sem meta obrigatória: apenas o saldo e o histórico da poupança.</p>
+</div>
+<div class="section" style="margin-top:14px"><h2>Histórico da poupança</h2><div id="savingList"></div></div>
+</section>
+
+<section id="definicoes" class="panel">
+<div class="section"><h2>Sincronização entre telemóveis</h2>
+<div class="notice">A aplicação está funcional em modo local. Para partilhar os mesmos dados entre o teu telemóvel e o do Nuno, é necessário criar um projeto Supabase e preencher as credenciais abaixo. Não introduzas aqui palavras-passe pessoais ou dados bancários.</div>
+<form id="cloudForm">
+<div><label>URL do projeto Supabase</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div>
+<div><label>Chave pública (anon / publishable)</label><input id="sbKey" placeholder="Chave pública do projeto"></div>
+<button class="btn primary">Guardar configuração</button>
+</form><p class="muted">A configuração fica guardada neste navegador. Para ativar a sincronização, segue o ficheiro LEIA-ME incluído no pacote e executa o SQL em supabase-schema.sql.</p>
+<div class="actions"><button class="btn" id="exportBtn">Exportar cópia de segurança</button><label class="btn" for="importFile">Importar cópia</label><input id="importFile" type="file" accept="application/json" hidden><button class="btn danger" id="resetBtn">Apagar dados deste dispositivo</button></div>
+</div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const KEY='fo2027_data_v1', CFG='fo2027_cloud_v1';
+const incomes=['Salário Carina','Salário Nuno','Kinderbijslag','Teruggave da hipoteca','Outros apoios','Prendas','Outras entradas'];
+const expenses=['Hipoteca','Água','Eletricidade','Gás','Supermercado','Seguro automóvel','Internet','Telemóveis','Seguro da casa','Despesas dos filhos','Impostos municipais','Manutenção da casa','Restaurantes e take-away','Prestação do carro','Combustível','Carregamentos elétricos','Imposto automóvel','Manutenção e inspeção','Televisão e subscrições','Seguro de saúde','Seguro de vida','Mesadas','Escola e estudos','Farmácia','Médicos e dentistas','Outras despesas de saúde','Férias','Passeios','Compras pessoais','Presentes','Entretenimento','Empréstimos pessoais','Cartões de crédito','Compras a prestações','Outros créditos','Despesas inesperadas','Outras'];
+let db=load(), cloud=null;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{movements:[],credits:[],savings:[]}}catch{return {movements:[],credits:[],savings:[]}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db)); render()}
+function eur(n){return Number(n||0).toLocaleString('pt-PT',{style:'currency',currency:'EUR'})}
+function today(){return new Date().toISOString().slice(0,10)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function monthNow(){return new Date().toISOString().slice(0,7)}
+function categoryOptions(){const t=document.getElementById('mType').value, list=t==='entrada'?incomes:expenses;document.getElementById('mCategory').innerHTML=list.map(x=>`<option>${esc(x)}</option>`).join('');document.getElementById('personWrap').style.display=t==='entrada'?'block':'none'}
+document.getElementById('mType').addEventListener('change',categoryOptions);categoryOptions();
+document.getElementById('mDate').value=today();document.getElementById('sDate').value=today();
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))});
+document.getElementById('movementForm').onsubmit=e=>{e.preventDefault();db.movements.unshift({id:crypto.randomUUID(),type:mType.value,description:mDescription.value,category:mCategory.value,amount:+mAmount.value,date:mDate.value,frequency:mFrequency.value,person:mPerson.value});e.target.reset();mDate.value=today();categoryOptions();save()};
+document.getElementById('creditForm').onsubmit=e=>{e.preventDefault();db.credits.push({id:crypto.randomUUID(),type:cType.value,name:cName.value,balance:+cBalance.value,payment:+cPayment.value||0,interest:+cInterest.value||0,day:+cDay.value||null,paid:0,history:[]});e.target.reset();save()};
+document.getElementById('savingForm').onsubmit=e=>{e.preventDefault();db.savings.unshift({id:crypto.randomUUID(),type:sType.value,description:sDescription.value,amount:+sAmount.value,date:sDate.value});e.target.reset();sDate.value=today();save()};
+function removeItem(kind,id){if(!confirm('Queres mesmo apagar este registo?'))return;db[kind]=db[kind].filter(x=>x.id!==id);save()}
+function payCredit(id){const c=db.credits.find(x=>x.id===id);const v=Number(prompt('Valor de amortização de capital (€):',''));if(!v||v<=0)return;if(v>c.balance){alert('O valor não pode ser superior ao saldo em dívida.');return}c.balance-=v;c.paid=(c.paid||0)+v;c.history.unshift({date:today(),amount:v});save()}
+function render(){
+ const m=db.movements.filter(x=>x.date?.slice(0,7)===monthNow()), inc=m.filter(x=>x.type==='entrada').reduce((a,x)=>a+x.amount,0),out=m.filter(x=>x.type==='despesa').reduce((a,x)=>a+x.amount,0);
+ sumIncome.textContent=eur(inc);sumExpense.textContent=eur(out);sumBalance.textContent=eur(inc-out);
+ const p=inc+out?inc/(inc+out)*100:0;donut.style.background=inc+out?`conic-gradient(#12c4de ${p}%,#e52fd6 0)`:'#2a5291';
+ carinaTotal.textContent=eur(m.filter(x=>x.category==='Salário Carina').reduce((a,x)=>a+x.amount,0));nunoTotal.textContent=eur(m.filter(x=>x.category==='Salário Nuno').reduce((a,x)=>a+x.amount,0));
+ const sb=db.savings.reduce((a,x)=>a+(x.type==='deposito'?x.amount:-x.amount),0);sumSavings.textContent=eur(sb);savingBalance.textContent=eur(sb);
+ recent.innerHTML=table(db.movements.slice(0,7),'movements');
+ movementList.innerHTML=table(db.movements,'movements');
+ creditSummary.innerHTML=db.credits.length?db.credits.map(c=>`<p>${esc(c.type)}: <b>${eur(c.balance)}</b></p>`).join(''):'Ainda não foram adicionados créditos.';
+ creditList.innerHTML=db.credits.length?db.credits.map(c=>{let total=c.balance+(c.paid||0),pct=total?Math.min(100,(c.paid||0)/total*100):100;return `<div class="card" style="margin:10px 0"><b>${esc(c.type)}</b> ${esc(c.name)}<div class="value">${eur(c.balance)}</div><small>Saldo em dívida · Prestação ${eur(c.payment)} · Juro ${c.interest||0}% · Dia ${c.day||'—'}</small><div class="progress"><span style="width:${pct}%"></span></div><small>${pct.toFixed(0)}% amortizado desde que foi registado</small><div class="actions"><button class="btn" onclick="payCredit('${c.id}')">Registar amortização</button><button class="btn danger" onclick="removeItem('credits','${c.id}')">Apagar</button></div><small class="muted">A barra é calculada a partir do saldo inicial registado e das amortizações feitas nesta aplicação. Não representa necessariamente o histórico total do empréstimo.</small></div>`}).join(''):'Ainda sem créditos.';
+ savingList.innerHTML=table(db.savings,'savings');
+}
+function table(items,kind){if(!items.length)return '<p class="muted">Ainda sem registos.</p>';return `<table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th></th></tr></thead><tbody>${items.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.description||x.name||x.type)}</td><td>${esc(x.category||x.type)}</td><td>${x.type==='despesa'||x.type==='levantamento'?'−':'+'}${eur(x.amount)}</td><td><button class="btn danger" onclick="removeItem('${kind}','${x.id}')">Apagar</button></td></tr>`).join('')}</tbody></table>`}
+document.getElementById('exportBtn').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.href=u;a.download='financas-organizadas-2027-backup.json';a.click();URL.revokeObjectURL(u)};
+document.getElementById('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.movements)||!Array.isArray(x.credits)||!Array.isArray(x.savings))throw Error();db=x;save();alert('Cópia importada.')}catch{alert('Ficheiro de cópia inválido.')}};
+document.getElementById('resetBtn').onclick=()=>{if(confirm('Isto apaga os dados guardados neste dispositivo. Continuar?')){db={movements:[],credits:[],savings:[]};save()}};
+document.getElementById('cloudForm').onsubmit=e=>{e.preventDefault();localStorage.setItem(CFG,JSON.stringify({url:sbUrl.value.trim(),key:sbKey.value.trim()}));alert('Configuração guardada neste navegador. Consulta o LEIA-ME para concluir a sincronização.');};
+const cfg=JSON.parse(localStorage.getItem(CFG)||'{}');sbUrl.value=cfg.url||'';sbKey.value=cfg.key||'';
+render();
+</script>
+</body></html>
