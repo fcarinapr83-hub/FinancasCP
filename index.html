@@ -33,6 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </style>
 </head>
 <body>
+<div id="login" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-content:center;padding:24px"><form id="loginForm" style="grid-template-columns:260px"><h2>Entrar</h2><input id="lEmail" type="email" placeholder="Email" autocomplete="username" required><input id="lPass" type="password" placeholder="Palavra-passe" autocomplete="current-password" required><button class="btn primary">Entrar</button><div id="lMsg" class="muted"></div></form></div>
 <header><h1>Finanças Organizadas 2027</h1><p>As finanças da família, organizadas num só lugar.</p></header>
 <main>
 <nav id="nav">
@@ -97,18 +98,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </section>
 
 <section id="definicoes" class="panel">
-<div class="section"><h2>Sincronização entre telemóveis</h2>
-<div class="notice">A aplicação está funcional em modo local. Para partilhar os mesmos dados entre o teu telemóvel e o do Nuno, é necessário criar um projeto Supabase e preencher as credenciais abaixo. Não introduzas aqui palavras-passe pessoais ou dados bancários.</div>
-<form id="cloudForm">
-<div><label>URL do projeto Supabase</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div>
-<div><label>Chave pública (anon / publishable)</label><input id="sbKey" placeholder="Chave pública do projeto"></div>
-<button class="btn primary">Guardar configuração</button>
-</form><p class="muted">A configuração fica guardada neste navegador. Para ativar a sincronização, segue o ficheiro LEIA-ME incluído no pacote e executa o SQL em supabase-schema.sql.</p>
+<div class="section"><h2>Sincronização</h2><p class="muted">Os dados são partilhados entre os dois telemóveis.</p><div class="actions"><button class="btn primary" id="syncNow">Sincronizar agora</button><button class="btn" id="logout">Terminar sessão</button></div><h3 style="margin-top:16px">Cópias de segurança</h3>
 <div class="actions"><button class="btn" id="exportBtn">Exportar cópia de segurança</button><label class="btn" for="importFile">Importar cópia</label><input id="importFile" type="file" accept="application/json" hidden><button class="btn danger" id="resetBtn">Apagar dados deste dispositivo</button></div>
 </div>
 </section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const KEY='fo2027_data_v1', CFG='fo2027_cloud_v1';
 const incomes=['Salário Carina','Salário Nuno','Kinderbijslag','Teruggave da hipoteca','Outros apoios','Prendas','Outras entradas'];
@@ -148,5 +143,47 @@ document.getElementById('resetBtn').onclick=()=>{if(confirm('Isto apaga os dados
 document.getElementById('cloudForm').onsubmit=e=>{e.preventDefault();localStorage.setItem(CFG,JSON.stringify({url:sbUrl.value.trim(),key:sbKey.value.trim()}));alert('Configuração guardada neste navegador. Consulta o LEIA-ME para concluir a sincronização.');};
 const cfg=JSON.parse(localStorage.getItem(CFG)||'{}');sbUrl.value=cfg.url||'';sbKey.value=cfg.key||'';
 render();
+
+const sb=supabase.createClient('https://bjjetaauuapxzxhjyplj.supabase.co','sb_publishable_nDj5FYV8FxXhcsrUyEalGQ_0MZt6LKL');
+const $=id=>document.getElementById(id), BASE='fo2027_base_v1', KINDS={movements:'movement',credits:'credit',savings:'saving'};
+const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
+let hid=null,busy=false,again=false;
+const status=t=>$('syncStatus').textContent=t;
+const ok=r=>{if(r.error)throw r.error;return r.data};
+async function sync(){
+ if(!hid)return; if(busy){again=true;return} busy=true;
+ try{do{again=false;status('A sincronizar…');
+  const start=stable(db), base=JSON.parse(localStorage.getItem(BASE)||'{}'), ups=[], ids=new Set();
+  for(const [k,t] of Object.entries(KINDS))for(const x of db[k]){ids.add(x.id);const p=stable(x);if(base[x.id]!==p)ups.push({id:x.id,household_id:hid,record_type:t,payload:x,updated_at:new Date().toISOString()})}
+  const del=Object.keys(base).filter(i=>!ids.has(i));
+  if(ups.length)ok(await sb.from('finance_records').upsert(ups));
+  for(let i=0;i<del.length;i+=100)ok(await sb.from('finance_records').delete().in('id',del.slice(i,i+100)));
+  let rows=[],page;
+  do{page=ok(await sb.from('finance_records').select('id,record_type,payload').eq('household_id',hid).order('created_at').order('id').range(rows.length,rows.length+999));rows=rows.concat(page)}while(page.length===1000);
+  if(stable(db)!==start){const b={};ups.forEach(u=>b[u.id]=stable(u.payload));Object.assign(base,b);del.forEach(i=>delete base[i]);localStorage.setItem(BASE,JSON.stringify(base));again=true;continue}
+  const next={movements:[],credits:[],savings:[]},nb={};
+  for(const r of rows){const k=Object.keys(KINDS).find(k=>KINDS[k]===r.record_type);next[k].push(r.payload);nb[r.id]=stable(r.payload)}
+  for(const k of ['movements','savings'])next[k].sort((a,b)=>b.date.localeCompare(a.date));
+  db=next;localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(BASE,JSON.stringify(nb));render();
+  status('Sincronizado às '+new Date().toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}));
+ }while(again)}catch(e){status('Sem sincronização (guardado neste telemóvel): '+e.message)}
+ busy=false;
+}
+async function start(){
+ const {data:{session}}=await sb.auth.getSession(); $('login').hidden=!!session; if(!session)return;
+ try{const r=ok(await sb.from('household_members').select('household_id').eq('user_id',session.user.id).limit(1));
+  if(!r.length)return status('Esta conta não pertence à família.'); hid=r[0].household_id; sync()}
+ catch(e){status('Sem ligação. Os dados ficam neste telemóvel.')}
+}
+save=function(){localStorage.setItem(KEY,JSON.stringify(db));render();sync()};
+$('loginForm').onsubmit=async e=>{e.preventDefault();$('lMsg').textContent='A entrar…';const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});$('lMsg').textContent=error?'Não foi possível entrar: '+error.message:'';if(!error)start()};
+const wipe=async()=>{hid=null;localStorage.removeItem(KEY);localStorage.removeItem(BASE);await sb.auth.signOut({scope:'local'});location.reload()};
+$('logout').onclick=()=>{if(confirm('Terminar sessão e limpar os dados deste telemóvel? Confirma primeiro que está tudo sincronizado.'))wipe()};
+$('resetBtn').onclick=$('logout').onclick;
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());for(const k in KINDS){const m=new Map(db[k].map(i=>[i.id,i]));x[k].forEach(i=>m.set(i.id,i));db[k]=[...m.values()]}save();alert('Cópia importada.')}catch{alert('Ficheiro de cópia inválido.')}};
+$('syncNow').onclick=()=>hid?sync():start();
+addEventListener('online',()=>$('syncNow').click());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)$('syncNow').click()});
+start();
 </script>
 </body></html>
